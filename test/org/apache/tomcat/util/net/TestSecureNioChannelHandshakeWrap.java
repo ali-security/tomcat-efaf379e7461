@@ -210,6 +210,23 @@ public class TestSecureNioChannelHandshakeWrap {
     }
 
     /**
+     * SecureNioChannel.reset()
+     * must clear the pending-wrap flag so a recycled channel does not start
+     * with a stale handshake state.
+     */
+    @Test
+    public void testNioResetClearsPendingWrap() throws Exception {
+        SecureNioChannel channel = newChannel();
+        setProtected(channel, SecureNioChannel.class, "needHandshakeWrap", Boolean.TRUE);
+        try (SocketChannel sc = SocketChannel.open()) {
+            channel.reset(sc, null);
+        }
+        Field f = SecureNioChannel.class.getDeclaredField("needHandshakeWrap");
+        f.setAccessible(true);
+        Assert.assertFalse(f.getBoolean(channel));
+    }
+
+    /**
      * The new resource strings for the throttle must resolve.
      */
     @Test
