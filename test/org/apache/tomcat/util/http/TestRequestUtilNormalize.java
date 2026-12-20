@@ -59,6 +59,10 @@ public class TestRequestUtilNormalize {
         parameterSets.add(new String[] { "/a/b/.", "/a/b" });
         parameterSets.add(new String[] { "/a/b/../", "/a/" });
         parameterSets.add(new String[] { "/a/b/./", "/a/b/" });
+        parameterSets.add(new String[] { "/a/./b/../c//d/./../e/", "/a/c/e/" });
+        parameterSets.add(new String[] { "/a/b/../../..", null });
+        parameterSets.add(new String[] { "/a/./../b", "/b" });
+        parameterSets.add(new String[] { "/a//../b", "/b" });
 
         return parameterSets;
     }
