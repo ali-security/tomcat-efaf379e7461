@@ -2963,6 +2963,7 @@ public class Request implements HttpServletRequest {
             upload.setFileItemFactory(factory);
             upload.setFileSizeMax(mce.getMaxFileSize());
             upload.setSizeMax(mce.getMaxRequestSize());
+            upload.setPartHeaderSizeMax(connector.getMaxPartHeaderSize());
             /*
              * There are two independent limits on the number of parts.
              *

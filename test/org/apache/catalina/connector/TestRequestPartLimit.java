@@ -150,6 +150,89 @@ public class TestRequestPartLimit extends TomcatBaseTest {
         Assert.assertTrue(response, response.contains("partCount=50"));
     }
 
+    @Test
+    public void testMaxPartHeaderSizeExceeded() throws Exception {
+        StringBuilder body = new StringBuilder();
+        addFieldWithLongHeader(body, "p0", 5, 400);
+        endBody(body);
+
+        String response = doMultipartRequest(1000, 100, 128, toBytes(body));
+
+        Assert.assertFalse("Request with oversized part headers must be rejected: " + response,
+                response.contains("getParts=OK"));
+        Assert.assertTrue(response, response.contains("getParts=rejected"));
+    }
+
+    @Test
+    public void testMaxPartHeaderSizeNotExceeded() throws Exception {
+        StringBuilder body = new StringBuilder();
+        addField(body, "p0", 5);
+        endBody(body);
+
+        String response = doMultipartRequest(1000, 100, 512, toBytes(body));
+
+        Assert.assertTrue("Request within the part-header-size limit must be accepted: " + response,
+                response.contains("getParts=OK"));
+        Assert.assertTrue(response, response.contains("partCount=1"));
+    }
+
+    @Test
+    public void testConnectorDefaults() {
+        Connector connector = new Connector();
+        Assert.assertEquals(50, connector.getMaxPartCount());
+        Assert.assertEquals(512, connector.getMaxPartHeaderSize());
+    }
+
+    @Test
+    public void testDefaultMaxPartHeaderSizeExceeded() throws Exception {
+        StringBuilder body = new StringBuilder();
+        addFieldWithLongHeader(body, "p0", 5, 1024);
+        endBody(body);
+
+        String response = doMultipartRequest(toBytes(body));
+
+        Assert.assertFalse("Request with part headers over the default limit must be rejected: " +
+                response, response.contains("getParts=OK"));
+        Assert.assertTrue(response, response.contains("getParts=rejected"));
+    }
+
+    @Test
+    public void testDefaultManyPartsWithLargeHeaders() throws Exception {
+        StringBuilder body = new StringBuilder();
+        for (int i = 0; i < 40; i++) {
+            addFieldWithLongHeader(body, "p" + i, 5, 4096);
+        }
+        endBody(body);
+
+        String response = doMultipartRequest(toBytes(body));
+
+        Assert.assertFalse("Request with many large-header parts must be rejected: " + response,
+                response.contains("getParts=OK"));
+        Assert.assertTrue(response, response.contains("getParts=rejected"));
+    }
+
+    @Test
+    public void testLimitsDisabled() throws Exception {
+        StringBuilder body = new StringBuilder();
+        for (int i = 0; i < 60; i++) {
+            addField(body, "p" + i, 5);
+        }
+        addFieldWithLongHeader(body, "p60", 5, 1024);
+        endBody(body);
+
+        String response = doMultipartRequest(-1, -1, -1, toBytes(body));
+
+        Assert.assertTrue("Request must be accepted when the limits are disabled: " + response,
+                response.contains("getParts=OK"));
+        Assert.assertTrue(response, response.contains("partCount=61"));
+    }
+
+    private String doMultipartRequest(int maxParameterCount, int maxPartCount,
+            int maxPartHeaderSize, byte[] body) throws Exception {
+        getTomcatInstance().getConnector().setMaxPartHeaderSize(maxPartHeaderSize);
+        return doMultipartRequest(maxParameterCount, maxPartCount, body);
+    }
+
     private String doMultipartRequest(int maxParameterCount, int maxPartCount,
             byte[] body) throws Exception {
 
@@ -188,6 +271,18 @@ public class TestRequestPartLimit extends TomcatBaseTest {
     private static void addField(StringBuilder body, String name, int valueLength) {
         body.append("--").append(BOUNDARY).append(CRLF);
         body.append("Content-Disposition: form-data; name=\"").append(name).append('\"');
+        body.append(CRLF).append(CRLF);
+        appendContent(body, valueLength);
+        body.append(CRLF);
+    }
+
+    private static void addFieldWithLongHeader(StringBuilder body, String name,
+            int valueLength, int headerPadding) {
+        body.append("--").append(BOUNDARY).append(CRLF);
+        body.append("Content-Disposition: form-data; name=\"").append(name).append('\"');
+        body.append(CRLF);
+        body.append("X-Padding: ");
+        appendContent(body, headerPadding);
         body.append(CRLF).append(CRLF);
         appendContent(body, valueLength);
         body.append(CRLF);
